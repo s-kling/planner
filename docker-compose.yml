@@ -1,0 +1,31 @@
+services:
+  ledger:
+    build: .
+    image: ledger-planner
+    container_name: ledger
+    restart: unless-stopped
+    init: true                      # proper signal handling and zombie reaping
+    ports:
+      - "8003:8003"                 # http://localhost:8003
+    environment:
+      PORT: "8003"
+      HOST: "0.0.0.0"               # inside the container; who can reach it is decided by the port mapping above
+      DATA_DIR: /data
+      # TZ: Europe/Berlin
+      # Behind an HTTPS reverse proxy (recommended when it is reachable beyond your own computer or network):
+      # TRUST_PROXY: "1"
+      # COOKIE_SECURE: "1"
+    volumes:
+      - ledger-data:/data           # accounts and every user's database
+      # To start from an existing ./data folder instead of a fresh volume, use:  - ./data:/data
+      # (the folder must be writable by uid 1000: sudo chown -R 1000:1000 ./data)
+    read_only: true                 # the app only ever writes to /data
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  ledger-data:
