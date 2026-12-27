@@ -27,9 +27,10 @@ export const unitPrice = (p, dim) =>
           ? `${eur(p)}/piece`
           : `${eur(p * 1000)}/${dim === 'mass' ? 'kg' : 'l'}`;
 
-/** fields: [{name,label,type,options:[{value,label}],value,required}] */
+/** Fields can use showWhen:{field,value|values} to reveal dependent inputs. */
 export function form(fields, label, onSubmit) {
     const inputs = {},
+        labels = {},
         err = h('p', { class: 'err', role: 'alert' });
     const f = h('form', { class: 'card form' });
     for (const fd of fields) {
@@ -41,9 +42,12 @@ export function form(fields, label, onSubmit) {
               )
             : h('input', {
                   type: fd.type || 'text',
-                  step: 'any',
+                  step: fd.step || 'any',
                   autocomplete: fd.autocomplete,
                   minlength: fd.minlength,
+                  min: fd.min,
+                  max: fd.max,
+                  placeholder: fd.placeholder,
               });
         if (fd.value != null) {
             if (fd.type === 'checkbox') el.checked = fd.value;
@@ -51,22 +55,52 @@ export function form(fields, label, onSubmit) {
         }
         if (fd.required) el.required = true;
         inputs[fd.name] = el;
-        f.append(h('label', {}, fd.label, el));
+        const labelClasses = [
+            fd.type === 'checkbox' ? 'check-field' : '',
+            fd.wide ? 'field-wide' : '',
+        ]
+            .filter(Boolean)
+            .join(' ');
+        labels[fd.name] = h('label', { class: labelClasses || null }, fd.label, el);
+        f.append(labels[fd.name]);
     }
+    const updateVisibility = () => {
+        for (const fd of fields) {
+            if (!fd.showWhen) continue;
+            const dependency = inputs[fd.showWhen.field];
+            const expected = fd.showWhen.values || [fd.showWhen.value];
+            const actual = dependency.type === 'checkbox' ? dependency.checked : dependency.value;
+            const visible = expected.some((value) => String(value) === String(actual));
+            labels[fd.name].hidden = !visible;
+            inputs[fd.name].disabled = !visible;
+        }
+    };
+    for (const fd of fields) {
+        if (!fd.showWhen) continue;
+        const dependency = inputs[fd.showWhen.field];
+        if (!dependency)
+            throw new Error(`Conditional field "${fd.name}" depends on unknown field "${fd.showWhen.field}"`);
+        dependency.addEventListener('change', updateVisibility);
+        dependency.addEventListener('input', updateVisibility);
+    }
+    updateVisibility();
     f.append(h('button', {}, label), err);
     f.addEventListener('submit', async (e) => {
         e.preventDefault();
         const data = {};
         for (const fd of fields) {
             const el = inputs[fd.name];
-            data[fd.name] =
-                fd.type === 'checkbox'
-                    ? el.checked
-                    : fd.type === 'number' && el.value !== ''
+            data[fd.name] = labels[fd.name].hidden
+                ? fd.type === 'checkbox'
+                    ? false
+                    : ''
+                : fd.type === 'checkbox'
+                  ? el.checked
+                  : fd.type === 'number' && el.value !== ''
+                    ? Number(el.value)
+                    : fd.options && !isNaN(el.value) && el.value !== ''
                       ? Number(el.value)
-                      : fd.options && !isNaN(el.value) && el.value !== ''
-                        ? Number(el.value)
-                        : el.value;
+                      : el.value;
         }
         try {
             err.textContent = '';

@@ -4,7 +4,7 @@ import { remove } from '../../editors.js';
 import { th, money, kindTag, accountOptions, accountName, KINDS, PERIODS } from './shared.js';
 
 const fields = (accounts, f = {}) => [
-    { name: 'name', label: 'Name (rent, salary, magazine ...)', required: true, value: f.name },
+    { name: 'name', label: 'Name (rent, salary, magazine ...)', required: true, value: f.name, wide: true },
     { name: 'kind', label: 'Type', options: KINDS, value: f.kind || 'expense' },
     { name: 'amount', label: 'Amount €', type: 'number', required: true, value: f.amount },
     { name: 'period', label: 'Repeats', options: PERIODS, value: f.period || 'monthly' },
@@ -21,8 +21,14 @@ const fields = (accounts, f = {}) => [
         label: 'To account (transfers only)',
         options: accountOptions(accounts, '(none)'),
         value: f.to_account_id ?? '',
+        showWhen: { field: 'kind', value: 'transfer' },
     },
-    { name: 'category', label: 'Category', value: f.category },
+    {
+        name: 'category',
+        label: 'Category',
+        value: f.category,
+        showWhen: { field: 'kind', values: ['income', 'expense'] },
+    },
 ];
 
 export async function render(root, refresh) {

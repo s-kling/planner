@@ -28,17 +28,21 @@ export function receiptForm(ctx, receipt, done) {
 
   const row = (l) => {
     const unitSel = h('select', { 'aria-label': 'Unit', disabled: l.one_time ? '' : null, onchange: (e) => { l.unit_id = Number(e.target.value); } }, unitOptions(ctx.units).map((o) => h('option', { value: o.value, ...(o.value === l.unit_id ? { selected: '' } : {}) }, o.label)));
+    const quantity = input(l, 'quantity', { type: 'number', step: 'any', min: '0', 'aria-label': 'Amount', disabled: l.one_time ? '' : null });
+    const storage = h('input', { type: 'checkbox', checked: l.storage ? '' : null, disabled: l.one_time ? '' : null, 'aria-label': 'Long storage', onchange: (e) => { l.storage = e.target.checked; } });
+    const consumeBy = input(l, 'consume_by', { type: 'date', 'aria-label': 'Use by', disabled: l.one_time ? '' : null });
+    unitSel.hidden = quantity.hidden = storage.hidden = consumeBy.hidden = l.one_time;
     return h('tr', {},
       h('td', {}, input(l, 'name', { list: 'rc-items', placeholder: 'Item', 'aria-label': 'Item', onchange: (e) => {
         const known = ctx.items.find((i) => i.name.toLowerCase() === e.target.value.trim().toLowerCase());     // a known item brings its own unit
         const cur = ctx.units.find((u) => u.id === l.unit_id);
         if (known && cur.dimension !== known.dimension) { l.unit_id = baseId(known.dimension); unitSel.value = l.unit_id; }
       } })),
-      h('td', {}, input(l, 'quantity', { type: 'number', step: 'any', min: '0', 'aria-label': 'Amount', disabled: l.one_time ? '' : null })), h('td', {}, unitSel),
+      h('td', {}, l.one_time ? h('span', { class: 'muted small' }, '—') : quantity), h('td', {}, l.one_time ? h('span', { class: 'muted small' }, '—') : unitSel),
       h('td', {}, input(l, 'price', { type: 'number', step: 'any', min: '0', 'aria-label': 'Price before discount' })), h('td', {}, discountBox(l)),
       h('td', {}, h('input', { type: 'checkbox', checked: l.one_time ? '' : null, 'aria-label': 'One-time purchase', title: 'One-time purchase: not added to the pantry', onchange: (e) => { l.one_time = e.target.checked; draw(); } })),
-      h('td', {}, h('input', { type: 'checkbox', checked: l.storage ? '' : null, disabled: l.one_time ? '' : null, 'aria-label': 'Long storage', onchange: (e) => { l.storage = e.target.checked; } })),
-      h('td', {}, input(l, 'consume_by', { type: 'date', 'aria-label': 'Use by', disabled: l.one_time ? '' : null })),
+      h('td', {}, l.one_time ? h('span', { class: 'muted small' }, '—') : storage),
+      h('td', {}, l.one_time ? h('span', { class: 'muted small' }, '—') : consumeBy),
       h('td', {}, h('button', { type: 'button', class: 'small ghost', title: 'Remove item', onclick: () => { s.lines.splice(s.lines.indexOf(l), 1); draw(); } }, 'Remove')));
   };
   const draw = () => { body.replaceChildren(...s.lines.map(row)); master.checked = s.lines.length > 0 && s.lines.every((l) => l.one_time); sum(); };

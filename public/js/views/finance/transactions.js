@@ -18,9 +18,15 @@ const fields = (accounts, t = {}) => [
         label: 'To account (transfers only)',
         options: accountOptions(accounts, '(none)'),
         value: t.to_account_id ?? '',
+        showWhen: { field: 'kind', value: 'transfer' },
     },
-    { name: 'category', label: 'Category', value: t.category },
-    { name: 'note', label: 'Note', value: t.note },
+    {
+        name: 'category',
+        label: 'Category',
+        value: t.category,
+        showWhen: { field: 'kind', values: ['income', 'expense'] },
+    },
+    { name: 'note', label: 'Note', value: t.note, wide: true },
 ];
 
 export async function render(root, refresh) {

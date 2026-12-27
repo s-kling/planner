@@ -5,7 +5,7 @@ Layout: `src/services/*` domain classes, `src/app.js` REST API, `public/` vanill
 
 Editing: every goal, progress entry, event, item, unit, purchase and consumption entry has Edit/Delete. Purchases and consumption are the source of truth; stock, batches and price history are rebuilt from them after each change.
 
-Planning: work is planned in whole numbers (`src/services/taskplanner.js`). Weekly amounts are split over Mon-Sun weeks, then over the days of each week: higher priorities start early in the week, lower ones continue where the previous stopped and wrap around, keeping the number of tasks per day even.
+Planning: work is planned in whole numbers (`src/services/taskplanner.js`). Weekly amounts are split over Mon-Sun weeks, then apportioned to each day's available hours (Finance > Settings > Plan availability); whole-number amounts use largest-remainder rounding. Set a day to 0 to exclude it. Higher priorities start early in the week when rounding ties.
 
 Logging never changes today's plan: today is planned from the progress at the start of the day. Later days, weeks, months and years are replanned from actual progress.
 

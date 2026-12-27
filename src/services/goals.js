@@ -334,9 +334,10 @@ class EventService {
 
 /** Builds year / month / week views. Targets are re-derived from actual progress on every call (= replanning). */
 class CalendarService {
-    constructor(goals, events) {
+    constructor(goals, events, planningHours = () => Array(7).fill(1)) {
         this.goals = goals;
         this.events = events;
+        this.planningHours = planningHours;
     }
 
     window(level, date, now, open) {
@@ -401,7 +402,10 @@ class CalendarService {
             }
             for (const [r, goals] of Object.entries(byRef)) {
                 for (const [d, list] of Object.entries(
-                    TaskPlanner.dailyPlan(goals, r, r, { week: true }),
+                    TaskPlanner.dailyPlan(goals, r, r, {
+                        week: true,
+                        hours: this.planningHours(),
+                    }),
                 ))
                     if (d >= from && d <= to) out[d] = [...(out[d] || []), ...list];
             }
@@ -414,7 +418,7 @@ class CalendarService {
         const planable = this.goals
             .list(now)
             .filter((g) => g.type !== 'checkmark' && (g.type === 'quantitative' || !g.done));
-        return TaskPlanner.dailyPlan(planable, now, until);
+        return TaskPlanner.dailyPlan(planable, now, until, { hours: this.planningHours() });
     }
 
     /** Day, week, month, year or whole-plan view. Targets are re-derived from actual progress on every call (= replanning). */
@@ -429,7 +433,7 @@ class CalendarService {
         const planable = all.filter(
             (g) => g.type !== 'checkmark' && (g.type === 'quantitative' || !g.done),
         );
-        const daily = TaskPlanner.dailyPlan(planable, now, end);
+        const daily = TaskPlanner.dailyPlan(planable, now, end, { hours: this.planningHours() });
         const byId = Object.fromEntries(all.map((g) => [g.id, g])),
             sums = {},
             checkpoints = [];

@@ -8,9 +8,16 @@ export const unitOptions = (units) =>
 const baseUnit = (units, name) => units.find((u) => u.name === name).id;
 
 export const goalFields = (g = {}) => [
-    { name: 'name', label: 'Goal', required: true, value: g.name },
+    { name: 'name', label: 'Goal', required: true, value: g.name, wide: true },
     { name: 'type', label: 'Type', options: TYPES, value: g.type },
-    { name: 'target', label: 'Target (amount, or per week)', type: 'number', value: g.target },
+    {
+        name: 'target',
+        label: 'Target (amount, or per week)',
+        type: 'number',
+        value: g.target,
+        required: true,
+        showWhen: { field: 'type', values: ['quantitative', 'recurring'] },
+    },
     {
         name: 'priority',
         label: 'Priority (10 = highest)',
@@ -20,7 +27,7 @@ export const goalFields = (g = {}) => [
     },
     { name: 'deadline', label: 'Deadline', type: 'date', value: g.deadline, required: true },
     { name: 'start', label: 'Starts (optional, blank = now)', type: 'date', value: g.start },
-    { name: 'notes', label: 'Notes', value: g.notes },
+    { name: 'notes', label: 'Notes', value: g.notes, wide: true },
 ];
 export const editGoal = (g, refresh) =>
     openForm(
@@ -42,10 +49,10 @@ export const editEvent = (e, refresh) =>
     openForm(
         'Edit event',
         [
-            { name: 'title', label: 'Event', required: true, value: e.title },
+            { name: 'title', label: 'Event', required: true, value: e.title, wide: true },
             { name: 'date', label: 'Date', type: 'date', required: true, value: e.date },
             { name: 'cost', label: 'Cost in €', type: 'number', value: e.cost },
-            { name: 'notes', label: 'Notes', value: e.notes },
+            { name: 'notes', label: 'Notes', value: e.notes, wide: true },
         ],
         'Save changes',
         (d) => api.put(`/events/${e.id}`, d),
@@ -153,8 +160,18 @@ export async function catchUp(g, refresh) {
                           value: f.uncovered,
                       },
                       { name: 'scope', label: 'Put it on', options: SCOPES, value: 'today' },
-                      { name: 'start', label: 'Custom from', type: 'date' },
-                      { name: 'end', label: 'Custom to', type: 'date' },
+                      {
+                          name: 'start',
+                          label: 'Custom from',
+                          type: 'date',
+                          showWhen: { field: 'scope', value: 'custom' },
+                      },
+                      {
+                          name: 'end',
+                          label: 'Custom to',
+                          type: 'date',
+                          showWhen: { field: 'scope', value: 'custom' },
+                      },
                   ],
                   'Distribute',
                   async (data) => {

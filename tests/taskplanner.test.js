@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { Db } = require('../src/db');
 const { TaskPlanner } = require('../src/services/taskplanner');
+const { SettingsService } = require('../src/services/settings');
 const { GoalService, EventService, CalendarService } = require('../src/services/goals');
 const { addDays } = require('../src/dates');
 
@@ -25,6 +26,55 @@ test('apportion gives whole numbers that add up exactly', () => {
 test('70 per week becomes 10 per day', () => {
     const out = TaskPlanner.distribute([entry(1, 5, 70)], week);
     assert.ok(week.every((d) => out[d][1] === 10));
+});
+
+test('daily goal amounts follow available-hour proportions and exclude zero-hour days', () => {
+    const hours = [3, 21, 0, 0, 0, 0, 0],
+        out = TaskPlanner.distribute([entry(1, 5, 80)], week, hours);
+    assert.deepStrictEqual(
+        week.map((d) => out[d][1] || 0),
+        [10, 70, 0, 0, 0, 0, 0],
+    );
+});
+
+test('calendar reads planning hours from settings and settings reject impossible availability', () => {
+    const db = new Db(),
+        settings = new SettingsService(db),
+        goals = new GoalService(db),
+        calendar = new CalendarService(goals, new EventService(db), () => settings.planningHours());
+    settings.set({
+        plan_hours_monday: 3,
+        plan_hours_tuesday: 21,
+        plan_hours_wednesday: 0,
+        plan_hours_thursday: 0,
+        plan_hours_friday: 0,
+        plan_hours_saturday: 0,
+        plan_hours_sunday: 0,
+    });
+    goals.add(
+        { name: 'Pages', type: 'quantitative', priority: 5, target: 80, deadline: '2026-01-11' },
+        '2026-01-05',
+    );
+    const { daily, targets } = calendar.view('week', '2026-01-05', '2026-01-05');
+    assert.deepStrictEqual(
+        week.map((d) => daily[d]?.[0]?.amount || 0),
+        [10, 70, 0, 0, 0, 0, 0],
+    );
+    assert.strictEqual(targets[0].amount, 80);
+    assert.throws(
+        () =>
+            settings.set({
+                plan_hours_monday: 0,
+                plan_hours_tuesday: 0,
+                plan_hours_wednesday: 0,
+                plan_hours_thursday: 0,
+                plan_hours_friday: 0,
+                plan_hours_saturday: 0,
+                plan_hours_sunday: 0,
+            }),
+        /At least one day/,
+    );
+    assert.throws(() => settings.set({ plan_hours_monday: 25 }), /between 0 and 24/);
 });
 
 test('3.5 -> 4 portions go on whole days, not 0.5 each day', () => {

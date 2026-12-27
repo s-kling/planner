@@ -7,12 +7,12 @@ const INTERVALS = [['monthly', 'every month'], ['quarterly', 'every quarter'], [
 const intervalLabel = (v) => (INTERVALS.find((i) => i.value === v) || {}).label || v;
 const SOURCE = { planned: 'planned', transaction: 'transaction', receipt: 'receipt', event: 'event', interest: 'interest', balance: 'balance' };
 
-const fields = (a = {}) => [{ name: 'name', label: 'Account name', required: true, value: a.name }, { name: 'type', label: 'Type', options: TYPES, value: a.type || 'checking' },
+const fields = (a = {}) => [{ name: 'name', label: 'Account name', required: true, value: a.name, wide: true }, { name: 'type', label: 'Type', options: TYPES, value: a.type || 'checking' },
   { name: 'balance', label: 'Balance €', type: 'number', required: true, value: a.current != null ? +a.current.toFixed(2) : null },
   { name: 'as_of', label: 'Balance as of', type: 'date', value: today() },
   { name: 'interest_rate', label: 'Interest % per year', type: 'number', value: a.interest_rate ?? 0 },
   { name: 'interest_interval', label: 'Interest is paid', options: INTERVALS, value: a.interest_interval || 'monthly' },
-  { name: 'ends', label: 'Ends on (savings only; needed for a fixed deposit)', type: 'date', value: a.ends }];
+  { name: 'ends', label: 'Ends on (savings only; needed for a fixed deposit)', type: 'date', value: a.ends, showWhen: { field: 'type', value: 'savings' } }];
 
 /** Everything that happened on one account: planned items, transactions, transfers, receipts, interest, with the balance after each. */
 async function showLedger(acct) {

@@ -30,7 +30,7 @@ function buildApp(db, { userId = null } = {}) {
         transactions,
         goals: savingGoals,
     });
-    const calendar = new CalendarService(goals, events),
+    const calendar = new CalendarService(goals, events, () => settings.planningHours()),
         feed = new FeedService(db);
     const receipts = new ReceiptService(db, pantry),
         grocery = new GroceryStats(db, settings);

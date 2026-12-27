@@ -4,7 +4,7 @@ import { remove } from '../../editors.js';
 import { th, accountOptions } from './shared.js';
 
 const fields = (accounts, g = {}) => [
-    { name: 'name', label: 'Goal (a car, a trip ...)', required: true, value: g.name },
+    { name: 'name', label: 'Goal (a car, a trip ...)', required: true, value: g.name, wide: true },
     { name: 'amount', label: 'Amount to reach €', type: 'number', required: true, value: g.amount },
     { name: 'deadline', label: 'By', type: 'date', required: true, value: g.deadline },
     {

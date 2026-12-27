@@ -112,14 +112,13 @@ class TaskPlanner {
         });
     }
 
-    /** Puts each goal's weekly amount onto days. entries: [{id, priority, deadline, amount, days}], avail: ordered dates.
-     *  Goals go in priority order; a rolling cursor starts higher priorities early in the week and lets lower ones
-     *  continue where the previous stopped, wrapping to the start. A day's load is its number of tasks. */
-    static distribute(entries, avail) {
+    /** Puts each goal's weekly amount onto days in proportion to available hours; rounding ties balance task counts. */
+    static distribute(entries, avail, hours = Array(7).fill(1)) {
         const load = Object.fromEntries(avail.map((d) => [d, 0])),
             out = Object.fromEntries(avail.map((d) => [d, {}]));
         const dist = (d, cursor) =>
             (((avail.indexOf(d) - cursor) % avail.length) + avail.length) % avail.length;
+        const weight = (d) => hours[(new Date(`${d}T00:00:00Z`).getUTCDay() + 6) % 7] || 0;
         let cursor = 0;
         const order = entries
             .filter((e) => e.amount > 0 && e.days.length)
@@ -128,27 +127,39 @@ class TaskPlanner {
                     b.priority - a.priority || a.deadline.localeCompare(b.deadline) || a.id - b.id,
             );
         for (const e of order) {
-            const n = e.days.length,
-                base = Math.floor(e.amount / n),
-                extra = e.amount - base * n;
-            const chosen = [...e.days]
-                .sort((a, b) => load[a] - load[b] || dist(a, cursor) - dist(b, cursor))
-                .slice(0, extra);
-            const from = cursor;
-            e.days.forEach((d) => {
-                const units = base + (chosen.includes(d) ? 1 : 0);
+            const days = e.days.filter((d) => d in load && weight(d) > 0),
+                weights = days.map(weight),
+                sum = weights.reduce((a, b) => a + b, 0);
+            if (!sum) continue;
+            const raw = weights.map((w) => (e.amount * w) / sum),
+                amounts = raw.map(Math.floor),
+                left = e.amount - amounts.reduce((a, b) => a + b, 0),
+                chosen = raw
+                    .map((r, i) => [r - amounts[i], i])
+                    .sort(
+                        (a, b) =>
+                            b[0] - a[0] ||
+                            load[days[a[1]]] - load[days[b[1]]] ||
+                            dist(days[a[1]], cursor) - dist(days[b[1]], cursor),
+                    )
+                    .slice(0, left);
+            chosen.forEach(([, i]) => {
+                amounts[i] += 1;
+            });
+            days.forEach((d, i) => {
+                const units = amounts[i];
                 if (units) {
                     if (!out[d][e.id]) load[d] += 1;
                     out[d][e.id] = (out[d][e.id] || 0) + units;
                 }
             });
-            if (chosen.length)
-                cursor =
-                    (avail.indexOf(
-                        chosen.reduce((m, d) => (dist(d, from) > dist(m, from) ? d : m)),
-                    ) +
-                        1) %
-                    avail.length;
+            if (chosen.length) {
+                const furthest = chosen.reduce(
+                    (m, [, i]) => (dist(days[i], cursor) > dist(days[m], cursor) ? i : m),
+                    chosen[0][1],
+                );
+                cursor = (avail.indexOf(days[furthest]) + 1) % avail.length;
+            }
         }
         return out;
     }
@@ -157,7 +168,7 @@ class TaskPlanner {
      *  Today is planned as it stood at the start of the day (progress logged today is ignored), so logging never changes it.
      *  Days after today are planned from the actual progress, assuming today's planned work gets done: extra work done
      *  today lowers the future, a shortfall waits for tomorrow's replan. */
-    static dailyPlan(goals, now, until, { week = false } = {}) {
+    static dailyPlan(goals, now, until, { week = false, hours = Array(7).fill(1) } = {}) {
         // week: only the plan of now's week, all its days
         const out = {},
             next = addDays(now, 1),
@@ -181,7 +192,7 @@ class TaskPlanner {
                 }
             for (const [ws, entries] of Object.entries(byWeek)) {
                 const avail = range(ws, addDays(ws, 6)).filter((d) => d >= from),
-                    plan = this.distribute(entries, avail);
+                    plan = this.distribute(entries, avail, hours);
                 const seen = new Set(),
                     people = entries
                         .sort((a, b) => b.priority - a.priority)
